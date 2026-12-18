@@ -1780,7 +1780,7 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(3000, '0.0.0.0', () => {
+  app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => {
     console.log('CampusFlow web preview listening on http://localhost:3000');
   });
 }
