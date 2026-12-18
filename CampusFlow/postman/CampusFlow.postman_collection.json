@@ -1,0 +1,252 @@
+{
+  "info": {
+    "name": "CampusFlow REST API Collection",
+    "description": "Complete Postman collection for CampusFlow – Smart Campus Issue & Complaint Management System (Spring Boot + JWT + MySQL 8).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "jwtToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register Student",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Rohan Kulkarni\",\n  \"email\": \"rohan@campusflow.edu\",\n  \"password\": \"Password@123\",\n  \"phone\": \"+1-555-0199\",\n  \"studentRollNumber\": \"CS2025091\",\n  \"department\": \"Computer Science & Engineering\",\n  \"academicYear\": 2,\n  \"hostelBlock\": \"North Residence Hall B\",\n  \"roomNumber\": \"B-208\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (Student / Admin / Staff)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@campusflow.edu\",\n  \"password\": \"Password@123\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Students",
+      "item": [
+        {
+          "name": "Get Student Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/students/profile"
+          }
+        },
+        {
+          "name": "Update Student Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/students/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Aarav Sharma\",\n  \"phone\": \"+1-555-0102\",\n  \"department\": \"Computer Science & Engineering\",\n  \"academicYear\": 3,\n  \"hostelBlock\": \"North Residence Hall B\",\n  \"roomNumber\": \"B-304\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Complaints",
+      "item": [
+        {
+          "name": "Check Duplicate Complaints",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/complaints/check-duplicates?categoryId=2&locationBuilding=Academic%20Block%20A"
+          }
+        },
+        {
+          "name": "Submit Complaint",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/complaints",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": 2,\n  \"title\": \"No Wi-Fi signal in Seminar Hall 2\",\n  \"description\": \"Access point LED is blinking red and students cannot authenticate.\",\n  \"locationBuilding\": \"Academic Block A\",\n  \"roomOrArea\": \"Seminar Hall 2\",\n  \"severityLevel\": \"MAJOR\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get My Complaints (Student)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/complaints/my?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get All Complaints (Admin Filter & Search)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/complaints?page=0&size=10&status=SUBMITTED"
+          }
+        },
+        {
+          "name": "Get Complaint By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/complaints/1"
+          }
+        },
+        {
+          "name": "Assign Complaint to Staff (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/complaints/4/assign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"staffId\": 3,\n  \"priorityOverride\": \"HIGH\",\n  \"assignmentNotes\": \"Inspect pressure valve on 2nd floor.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Complaint Status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/complaints/1/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"remarks\": \"Replacing PoE injector.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reopen Complaint (Student)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/complaints/3/reopen",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Workstation 14 still fails NFS mount after reboot.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Maintenance Staff",
+      "item": [
+        {
+          "name": "Get Assigned Complaints",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/staff/assigned-complaints?page=0&size=10"
+          }
+        },
+        {
+          "name": "Resolve Complaint",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/staff/complaints/1/resolve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resolutionRemarks\": \"Replaced faulty patch cable and verified throughput across 3rd floor.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin & Analytics",
+      "item": [
+        {
+          "name": "Admin Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "Admin Analytics Report",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/admin/analytics"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications & Feedback",
+      "item": [
+        {
+          "name": "List My Notifications",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/notifications"
+          }
+        },
+        {
+          "name": "Mark Notification Read",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwtToken}}" }],
+            "url": "{{baseUrl}}/notifications/1/read"
+          }
+        },
+        {
+          "name": "Submit Feedback (Student)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwtToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/feedback",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"complaintId\": 3,\n  \"rating\": 5,\n  \"comments\": \"Resolved quickly before lab session.\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

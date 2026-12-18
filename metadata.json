@@ -1,0 +1,6 @@
+{
+  "name": "CampusFlow",
+  "description": "Smart Campus Issue & Complaint Management System connecting students, administrators, and maintenance staff with SLA tracking, smart priority management, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
