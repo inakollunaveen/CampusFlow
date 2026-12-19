@@ -84,7 +84,7 @@ export const fileApi = {
     const form = new FormData();
     form.append('file', file);
     const res = await api.post<ApiResponse<{ url: string }>>('/files/upload', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+      headers: { 'Content-Type': undefined },
     });
     return res.data.data.url;
   },

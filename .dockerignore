@@ -1,0 +1,29 @@
+# Version control
+.git
+.gitignore
+
+# Environment files and secrets (never bake into image)
+.env
+.env.*
+!.env.example
+
+# Node build outputs and dependencies
+node_modules
+dist
+server.mjs
+coverage
+
+# Maven build artifacts
+CampusFlow/backend/target
+
+# Local uploaded files
+uploads
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Docs & database SQL scripts not needed inside runtime image
+*.md
+CampusFlow/database

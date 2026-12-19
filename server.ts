@@ -2,9 +2,10 @@ import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
+import http from 'http';
+import https from 'https';
 import path from 'path';
 import multer from 'multer';
-import { createServer as createViteServer } from 'vite';
 
 type Role = 'STUDENT' | 'ADMIN' | 'STAFF';
 type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
@@ -136,7 +137,7 @@ const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('he
 const IS_AISTUDIO_SANDBOX = Boolean(process.env.CONTROL_PLANE_PORT || process.env.NGINX_PORT);
 const SPRING_BOOT_URL =
   !IS_AISTUDIO_SANDBOX && process.env.CAMPUSFLOW_SPRING_URL ? process.env.CAMPUSFLOW_SPRING_URL.trim() : '';
-const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
+const UPLOAD_DIR = path.resolve(process.env.FILE_UPLOAD_DIR || path.join(process.cwd(), 'uploads'));
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 function hashPassword(password: string): string {
@@ -600,31 +601,87 @@ const upload = multer({
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '2mb' }));
+  app.set('trust proxy', 1);
 
-  // Optional proxy to live Java Spring Boot backend when SPRING_BOOT_URL is set
+  // Health check endpoint for container / Render health probes
+  app.get('/healthz', (_req: Request, res: Response) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  // Streaming reverse proxy to live Java Spring Boot backend when CAMPUSFLOW_SPRING_URL is set.
+  // Mounted BEFORE express.json() so multipart/form-data file uploads and raw request streams
+  // (plus binary image download responses) pass through intact with exact Content-Type boundaries.
   if (SPRING_BOOT_URL) {
-    app.use('/api', async (req: Request, res: Response) => {
-      try {
-        const targetUrl = `${SPRING_BOOT_URL.replace(/\/$/, '')}/api${req.url}`;
-        const headers: Record<string, string> = {};
-        if (req.headers.authorization) headers.authorization = req.headers.authorization;
-        if (req.headers['content-type']) headers['content-type'] = req.headers['content-type'];
-        const upstream = await fetch(targetUrl, {
-          method: req.method,
-          headers,
-          body: ['GET', 'HEAD'].includes(req.method) ? undefined : JSON.stringify(req.body),
-        });
-        const text = await upstream.text();
-        res.status(upstream.status);
-        const ct = upstream.headers.get('content-type');
-        if (ct) res.setHeader('content-type', ct);
-        res.send(text);
-      } catch {
-        res.status(502).json({ success: false, message: 'Unable to reach Spring Boot backend.' });
+    const upstreamBase = new URL(SPRING_BOOT_URL.replace(/\/$/, ''));
+    const client = upstreamBase.protocol === 'https:' ? https : http;
+    const hopByHopHeaders = new Set([
+      'connection',
+      'keep-alive',
+      'proxy-authenticate',
+      'proxy-authorization',
+      'te',
+      'trailer',
+      'transfer-encoding',
+      'upgrade',
+      'host',
+    ]);
+
+    app.use('/api', (req: Request, res: Response) => {
+      const targetPath = `/api${req.url}`;
+      const forwardHeaders: http.OutgoingHttpHeaders = {};
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (value === undefined) continue;
+        if (hopByHopHeaders.has(key.toLowerCase())) continue;
+        forwardHeaders[key] = value;
       }
+      forwardHeaders.host = upstreamBase.host;
+      if (req.headers.host) {
+        forwardHeaders['x-forwarded-host'] = req.headers.host;
+      }
+      forwardHeaders['x-forwarded-proto'] = (req.headers['x-forwarded-proto'] as string) || req.protocol;
+      if (req.ip) {
+        forwardHeaders['x-forwarded-for'] = req.headers['x-forwarded-for']
+          ? `${req.headers['x-forwarded-for']}, ${req.ip}`
+          : req.ip;
+      }
+
+      const proxyReq = client.request(
+        {
+          protocol: upstreamBase.protocol,
+          hostname: upstreamBase.hostname,
+          port: upstreamBase.port || (upstreamBase.protocol === 'https:' ? 443 : 80),
+          path: targetPath,
+          method: req.method,
+          headers: forwardHeaders,
+        },
+        (proxyRes) => {
+          const responseHeaders: http.OutgoingHttpHeaders = {};
+          for (const [key, value] of Object.entries(proxyRes.headers)) {
+            if (value === undefined) continue;
+            if (hopByHopHeaders.has(key.toLowerCase())) continue;
+            responseHeaders[key] = value;
+          }
+          res.writeHead(proxyRes.statusCode || 502, responseHeaders);
+          proxyRes.pipe(res);
+        }
+      );
+
+      proxyReq.on('error', () => {
+        if (!res.headersSent) {
+          res.status(502).json({ success: false, message: 'Unable to reach Spring Boot backend.' });
+        } else {
+          res.end();
+        }
+      });
+
+      req.on('aborted', () => {
+        proxyReq.destroy();
+      });
+
+      req.pipe(proxyReq);
     });
   } else {
+    app.use(express.json({ limit: '2mb' }));
     // Preview-mode API mirror matching the exact Spring Boot REST contract
     app.post('/api/auth/register', (req, res) => {
       const { fullName, email, password, phone, studentRollNumber, department, academicYear, hostelBlock, roomNumber } = req.body || {};
@@ -1773,6 +1830,7 @@ async function startServer() {
     app.use(express.static(distDir));
     app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1780,9 +1838,20 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => {
-    console.log('CampusFlow web preview listening on http://localhost:3000');
+  const port = Number(process.env.PORT) || 3000;
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(
+      `CampusFlow server listening on http://0.0.0.0:${port} (mode=${process.env.NODE_ENV || 'development'}, proxy=${SPRING_BOOT_URL || 'preview-mirror'})`
+    );
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}, shutting down Express server...`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer();
