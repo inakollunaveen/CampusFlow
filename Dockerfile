@@ -10,7 +10,7 @@ WORKDIR /app
 # Note: This repository uses bun.lock (no package-lock.json), so npm install
 # is used instead of npm ci.
 COPY package.json ./
-RUN npm install --no-audit --no-fund
+RUN npm install --no-audit --no-fund --legacy-peer-deps
 
 COPY index.html vite.config.ts tsconfig.json server.ts ./
 COPY src ./src
