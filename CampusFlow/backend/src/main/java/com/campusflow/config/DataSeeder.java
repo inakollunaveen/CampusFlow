@@ -30,10 +30,11 @@ public class DataSeeder {
             PasswordEncoder passwordEncoder
     ) {
         return args -> {
-            if (userRepository.count() == 0) {
-                String encodedDemoPassword = passwordEncoder.encode("Password@123");
+            String encodedDemoPassword = passwordEncoder.encode("Password@123");
 
-                User admin = new User();
+            User admin = userRepository.findByEmailIgnoreCase("admin@campusflow.edu").orElse(null);
+            if (admin == null) {
+                admin = new User();
                 admin.setFullName("Dr. Elena Vance");
                 admin.setEmail("admin@campusflow.edu");
                 admin.setPasswordHash(encodedDemoPassword);
@@ -41,8 +42,14 @@ public class DataSeeder {
                 admin.setRole(Role.ADMIN);
                 admin.setActive(true);
                 userRepository.save(admin);
+            } else if (!passwordEncoder.matches("Password@123", admin.getPasswordHash())) {
+                admin.setPasswordHash(encodedDemoPassword);
+                userRepository.save(admin);
+            }
 
-                User studentUser = new User();
+            User studentUser = userRepository.findByEmailIgnoreCase("student@campusflow.edu").orElse(null);
+            if (studentUser == null) {
+                studentUser = new User();
                 studentUser.setFullName("Aarav Sharma");
                 studentUser.setEmail("student@campusflow.edu");
                 studentUser.setPasswordHash(encodedDemoPassword);
@@ -53,14 +60,23 @@ public class DataSeeder {
 
                 Student student = new Student();
                 student.setUser(studentUser);
-                student.setStudentRollNumber("CS2024018");
+                String roll = studentRepository.existsByStudentRollNumberIgnoreCase("CS2024018")
+                        ? "DEMO-CS-" + studentUser.getId()
+                        : "CS2024018";
+                student.setStudentRollNumber(roll);
                 student.setDepartment("Computer Science & Engineering");
                 student.setAcademicYear(3);
                 student.setHostelBlock("North Residence Hall B");
                 student.setRoomNumber("B-304");
                 studentRepository.save(student);
+            } else if (!passwordEncoder.matches("Password@123", studentUser.getPasswordHash())) {
+                studentUser.setPasswordHash(encodedDemoPassword);
+                userRepository.save(studentUser);
+            }
 
-                User staffUser = new User();
+            User staffUser = userRepository.findByEmailIgnoreCase("staff@campusflow.edu").orElse(null);
+            if (staffUser == null) {
+                staffUser = new User();
                 staffUser.setFullName("Marcus Reid");
                 staffUser.setEmail("staff@campusflow.edu");
                 staffUser.setPasswordHash(encodedDemoPassword);
@@ -71,21 +87,17 @@ public class DataSeeder {
 
                 Staff staff = new Staff();
                 staff.setUser(staffUser);
-                staff.setEmployeeCode("EMP-IT-101");
+                String empCode = staffRepository.existsByEmployeeCodeIgnoreCase("EMP-IT-101")
+                        ? "DEMO-EMP-" + staffUser.getId()
+                        : "EMP-IT-101";
+                staff.setEmployeeCode(empCode);
                 staff.setSpecialization("Network & Lab Systems");
                 staff.setDepartment("IT Infrastructure");
                 staff.setAvailabilityStatus(StaffAvailability.AVAILABLE);
                 staffRepository.save(staff);
-            } else {
-                // Ensure seeded demo accounts can log in with Password@123 if initialized from SQL script
-                userRepository.findAll().forEach(user -> {
-                    if (user.getEmail().endsWith("@campusflow.edu") && !passwordEncoder.matches("Password@123", user.getPasswordHash())) {
-                        if (user.getId() != null && user.getId() <= 6) {
-                            user.setPasswordHash(passwordEncoder.encode("Password@123"));
-                            userRepository.save(user);
-                        }
-                    }
-                });
+            } else if (!passwordEncoder.matches("Password@123", staffUser.getPasswordHash())) {
+                staffUser.setPasswordHash(encodedDemoPassword);
+                userRepository.save(staffUser);
             }
 
             if (categoryRepository.count() == 0) {
