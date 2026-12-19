@@ -655,6 +655,8 @@ public class ComplaintServiceImpl implements ComplaintService {
                 item.createdAt = h.getCreatedAt();
                 return item;
             }).toList();
+        }
+        if (includeDetails || c.getStatus() == ComplaintStatus.RESOLVED) {
             feedbackRepository.findByComplaintId(c.getId()).ifPresent(f -> {
                 ComplaintDto.FeedbackItem fi = new ComplaintDto.FeedbackItem();
                 fi.id = f.getId();
